@@ -40,6 +40,6 @@ Then [use it in the app](docs/guide.md#use-it-in-the-app) and [lock it](docs/gui
 
 ## License
 
-[AGPL-3.0](LICENSE). If you share a changed version, or let others use one over the internet, you have to give them its code under the same license.
+Copyright (C) 2026 [Hamim Hasan Ifty](https://github.com/hamim-ifty). [AGPL-3.0](LICENSE). If you share a changed version, or let others use one over the internet, you have to give them its code under the same license.
 
 The name popdesk and its logo aren't included, so give a changed version another name. The fonts have [their own licenses](public/fonts). For other terms, open an [issue](https://github.com/popdesk/popdesk-server/issues).

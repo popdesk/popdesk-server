@@ -2,6 +2,7 @@
   "name": "popdesk-server",
   "description": "Helps two PCs running popdesk find each other. Runs on Cloudflare Workers.",
   "private": true,
+  "author": "Hamim Hasan Ifty (https://github.com/hamim-ifty)",
   "license": "AGPL-3.0-only",
   "repository": "github:popdesk/popdesk-server",
   "type": "module",
