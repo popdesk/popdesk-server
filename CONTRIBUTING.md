@@ -1,7 +1,5 @@
 # Contribute to popdesk server
 
-Thank you for being here! You don't have to be an expert. Questions are welcome too.
-
 ## Ideas and bugs
 
 Look through the [issues](https://github.com/popdesk/popdesk-server/issues) first, and open
