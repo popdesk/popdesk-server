@@ -9,13 +9,15 @@
     "bindings": [
       { "name": "DEVICES", "class_name": "Device" },
       { "name": "NAMES", "class_name": "Name" },
-      { "name": "OWNER", "class_name": "Owner" }
+      { "name": "OWNER", "class_name": "Owner" },
+      { "name": "ROOMS", "class_name": "Room" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Device"] },
     { "tag": "v2", "new_sqlite_classes": ["Name"] },
-    { "tag": "v3", "new_sqlite_classes": ["Owner"] }
+    { "tag": "v3", "new_sqlite_classes": ["Owner"] },
+    { "tag": "v4", "new_sqlite_classes": ["Room"] }
   ],
   // `npm run deploy` creates this database if it isn't there yet.
   "d1_databases": [{ "binding": "DB", "database_name": "popdesk" }],

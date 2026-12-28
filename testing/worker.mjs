@@ -65,10 +65,19 @@ after(() => {
 });
 
 /** Opens a device socket with an inbox that tests can await. */
-export async function connect(port, id, { key = secret(id), visit = false, serverKey, version } = {}) {
-  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?id=${id}${visit ? "&visit=1" : ""}${version ? `&version=${version}` : ""}`, {
-    headers: { Authorization: `Bearer ${key}`, ...(serverKey && { "popdesk-key": serverKey }) },
+export function connect(port, id, { key = secret(id), visit = false, serverKey, version } = {}) {
+  return open(port, `ws?id=${id}${visit ? "&visit=1" : ""}${version ? `&version=${version}` : ""}`, {
+    Authorization: `Bearer ${key}`,
+    ...(serverKey && { "popdesk-key": serverKey }),
   });
+}
+
+/** Goes into a room of the relay, as "viewer" or "host". */
+export const enter = (port, room, side) => open(port, `relay?room=${room}&side=${side}`);
+
+async function open(port, path, headers = {}) {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/${path}`, { headers });
+  ws.binaryType = "arraybuffer";
   const inbox = [];
   const waiting = [];
   ws.addEventListener("message", ({ data }) => {

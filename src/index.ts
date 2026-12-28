@@ -2,14 +2,17 @@ import { DurableObject } from "cloudflare:workers";
 import { admin } from "./admin.ts";
 import type { Owner } from "./owner.ts";
 import { type CallReport, Records } from "./records.ts";
+import { openRoom, ROOM, type Room, SIDES } from "./room.ts";
 import { type IceServer, logIntoRelay, settingsOf } from "./settings.ts";
 
 export { Owner } from "./owner.ts";
+export { Room } from "./room.ts";
 
 export interface Env {
   DEVICES: DurableObjectNamespace<Device>;
   NAMES: DurableObjectNamespace<Name>;
   OWNER: DurableObjectNamespace<Owner>;
+  ROOMS: DurableObjectNamespace<Room>;
   /** What the admin page shows. */
   DB: D1Database;
   /** All optional secrets of the Worker. This one opens the admin page without the password. */
@@ -18,6 +21,8 @@ export interface Env {
   TURN_KEY_ID?: string;
   TURN_KEY_API_TOKEN?: string;
   SERVER_KEY?: string;
+  /** How much the relay in `room.ts` passes on in a day, for owners with a paid plan. */
+  RELAY_MESSAGES_PER_DAY?: string;
   /** Where people go who open this address in a browser, such as https://example.com */
   WEBSITE?: string;
 }
@@ -46,8 +51,8 @@ const SILENT_FOR_TOO_LONG = 70_000;
 const CALL_REPORTS_PER_HOUR = 200;
 const LONGEST_CALL_SECONDS = 31 * 24 * 3600;
 
-// Relay logins cost real bandwidth, so they are limited more strictly.
-const TURN_LOGINS_PER_HOUR = 20;
+// A relay costs real bandwidth, so this is limited more strictly.
+const RELAYS_PER_HOUR = 20;
 
 /** Usernames and their keys arrive scrambled, as SHA-256 or Argon2 output. */
 const SCRAMBLED = /^[0-9a-f]{64}$/;
@@ -72,11 +77,18 @@ export default {
     if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) {
       return admin(request, url, env);
     }
-    if (url.pathname !== "/ws") {
+    if (url.pathname !== "/ws" && url.pathname !== "/relay") {
       return visit(request, url, env);
     }
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
       return new Response("Expected a WebSocket", { status: 426 });
+    }
+    if (url.pathname === "/relay") {
+      const room = url.searchParams.get("room") ?? "";
+      if (!ROOM.test(room) || !SIDES.includes(url.searchParams.get("side") ?? "")) {
+        return new Response("Invalid room", { status: 400 });
+      }
+      return env.ROOMS.getByName(room).fetch(request);
     }
     const id = url.searchParams.get("id") ?? "";
     if (!DEVICE_ID.test(id)) {
@@ -215,7 +227,7 @@ export class Device extends DurableObject<Env> {
     }
 
     if (message.t === "ice") {
-      return reply(ws, { t: "ice", ...(await this.iceServers(state)) });
+      return reply(ws, { t: "ice", ...(await this.iceServers(state, message.room === true)) });
     }
     if (message.t === "call") {
       const report = readCall(state.id, message);
@@ -315,14 +327,20 @@ export class Device extends DurableObject<Env> {
     return (await countThisHour(this.ctx.storage, what, limit)) < limit;
   }
 
-  private async iceServers(state: SocketState): Promise<{ servers: IceServer[]; relay: boolean }> {
+  /** Offers the owner's TURN relay, or else a room here, for apps that know how to use one. */
+  private async iceServers(
+    state: SocketState,
+    knowsRooms: boolean,
+  ): Promise<{ servers: IceServer[]; relay: boolean; room?: string }> {
     const { relay, serverKey } = await settingsOf(this.env);
     const isStranger = state.visiting && serverKey;
-    if (!relay || isStranger || !(await this.mayDoThisHour("turn", TURN_LOGINS_PER_HOUR))) {
+    if (isStranger || !(relay || knowsRooms) || !(await this.mayDoThisHour("turn", RELAYS_PER_HOUR))) {
       return { servers: STUN_ONLY, relay: false };
     }
-    const servers = await logIntoRelay(relay);
-    return servers ? { servers, relay: true } : { servers: STUN_ONLY, relay: false };
+    const servers = relay && (await logIntoRelay(relay));
+    if (servers) return { servers, relay: true };
+    const room = knowsRooms ? await openRoom(this.env) : undefined;
+    return { servers: STUN_ONLY, relay: room !== undefined, room };
   }
 }
 

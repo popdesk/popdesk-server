@@ -20,6 +20,7 @@ All messages are JSON text:
 |---|---|
 | `{"t":"send","to":"<ID>","data":…}` | Nothing if it was delivered, or `{"t":"offline","id":"<ID>"}` |
 | `{"t":"ice"}` | `{"t":"ice","servers":[…],"relay":true}`, for WebRTC. `relay` is false when only direct connections are possible |
+| `{"t":"ice","room":true}` | The same. Without a TURN key it also has `"room":"<32 hex digits>"`, a relay for this call. See below |
 | `{"t":"claim","name":"…","key":"…","data":"…"}` | `{"t":"claimed","name":"…"}`, or `taken` |
 | `{"t":"find","name":"…","key":"…"}` | `{"t":"found","name":"…","data":"…"}`, or `unknown` for a wrong name or key |
 | `{"t":"release","name":"…"}` | `{"t":"released","name":"…"}` |
@@ -51,3 +52,15 @@ have up to 65,536 characters.
 with a key made from the one-time code.
 
 `/health` answers `{"ok":true}`.
+
+## Relay rooms
+
+Both devices connect a WebSocket to `/relay?room=<room>&side=viewer`, or
+`side=host`. Whatever one sends as a binary message goes to the other, unchanged.
+Nobody without the room's number can get in, so only send it encrypted.
+
+- A message can have up to 64 KB. Put several packets in one, because messages
+  count towards the daily limit. More than 400 a second closes the connection.
+- A new connection replaces the older one on the same side, which gets close code
+  4000. Code 4001 means today's amount is used up.
+- A room is gone after 24 hours. Then, and for a wrong number, the answer is 404.

@@ -10,7 +10,7 @@ export interface Settings {
   isSetUp: boolean;
   /** Locks the server: without this key, a PC can only visit, to call one that lives here. */
   serverKey?: string;
-  /** Without a TURN key at Cloudflare, only direct connections work. */
+  /** A TURN key at Cloudflare. Without one, the relay in `room.ts` is used. */
   relay?: Relay;
 }
 

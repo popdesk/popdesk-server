@@ -106,12 +106,12 @@ test("the owner locks and unlocks the server with a button", async () => {
   (await connect(LOCKABLE, "200000043")).ws.close();
 });
 
-test("a relay is only added when Cloudflare knows its key", async () => {
+test("a TURN key is only used when Cloudflare knows it", async () => {
   const cookie = await signIn(LOCKABLE);
   for (const relay of [{}, { "relay-id": "x" }, { "relay-id": "0".repeat(32), "relay-token": "made-up" }]) {
     assert.equal((await post(LOCKABLE, "relay", relay, cookie)).status, 400);
   }
-  assert.match(await (await open(LOCKABLE, cookie, "/admin/server")).text(), /Add a relay/);
+  assert.match(await (await open(LOCKABLE, cookie, "/admin/server")).text(), /On\. It's used when two PCs can't connect directly\. 0% of today's free amount/);
 });
 
 test("nobody can keep guessing the password", async () => {

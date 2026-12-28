@@ -26,7 +26,7 @@ It helps two PCs find each other. It never sees their screens.
 - **A page for the owner.** See which PCs live there, when they were online, and how long their calls really were.
 - **A lock.** With it, only your own PCs can live on your server.
 - **Calls between servers.** Friends on other servers can still call you.
-- **Privacy.** The screen, mouse and keyboard go straight between the two PCs, or encrypted through Cloudflare's relay. The server never gets names of people, codes, passwords, screens or files.
+- **Privacy.** The screen, mouse and keyboard go straight between the two PCs, or encrypted through your server or Cloudflare's relay. The server never gets names of people, codes, passwords, screens or files.
 
 ## Make your own server
 
@@ -48,8 +48,7 @@ Do step 3 right away. Until then, anyone who finds the address could do it.
 If Cloudflare says that you have too many databases: the free plan allows 10 of them
 in one account. Delete one you don't need, and press the button again.
 
-**Next:** [use it in the app](docs/guide.md#use-it-in-the-app), [lock it](docs/guide.md#lock-it-recommended)
-and [add a relay](docs/guide.md#add-a-relay-recommended).
+**Next:** [use it in the app](docs/guide.md#use-it-in-the-app) and [lock it](docs/guide.md#lock-it-recommended).
 
 ## How it works
 

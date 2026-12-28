@@ -41,6 +41,8 @@ export interface CallRow {
 
 export const DAY = 24 * 3_600_000;
 const KEEP_CALLS = 90 * DAY;
+/** Cloudflare's daily limits start again at midnight UTC. */
+const utcDay = () => Math.floor(Date.now() / DAY);
 /** The app reports a running call every minute. */
 export const CALL_IS_ON_FOR = 150_000;
 export const DEVICES_PER_PAGE = 50;
@@ -55,6 +57,7 @@ const TABLES = [
     started INTEGER NOT NULL, updated INTEGER NOT NULL, seconds INTEGER NOT NULL,
     relayed INTEGER NOT NULL, ping INTEGER, ended INTEGER,
     PRIMARY KEY (caller, callee, number))`,
+  "CREATE TABLE IF NOT EXISTS relay_use (day INTEGER PRIMARY KEY, messages INTEGER NOT NULL)",
   "CREATE INDEX IF NOT EXISTS calls_by_time ON calls (started)",
   "CREATE INDEX IF NOT EXISTS calls_by_callee ON calls (callee, started)",
 ];
@@ -194,6 +197,28 @@ export class Records {
 
   async forgetOldCalls(): Promise<void> {
     const db = await this.ready();
-    await db.prepare("DELETE FROM calls WHERE started < ?1").bind(Date.now() - KEEP_CALLS).run();
+    await db.batch([
+      db.prepare("DELETE FROM calls WHERE started < ?1").bind(Date.now() - KEEP_CALLS),
+      db.prepare("DELETE FROM relay_use WHERE day < ?1").bind(utcDay()),
+    ]);
+  }
+
+  /** Counts what went through the relay, and returns how much that is today. */
+  async relayed(messages: number): Promise<number> {
+    const db = await this.ready();
+    const total = await db
+      .prepare(
+        `INSERT INTO relay_use VALUES (?1, ?2)
+         ON CONFLICT (day) DO UPDATE SET messages = messages + ?2 RETURNING messages`,
+      )
+      .bind(utcDay(), messages)
+      .first<number>("messages");
+    return total ?? 0;
+  }
+
+  async relayedToday(): Promise<number> {
+    const db = await this.ready();
+    const query = db.prepare("SELECT messages FROM relay_use WHERE day = ?1").bind(utcDay());
+    return (await query.first<number>("messages")) ?? 0;
   }
 }

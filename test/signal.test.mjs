@@ -6,13 +6,18 @@ import * as worker from "../testing/worker.mjs";
 
 const PORT = 8799;
 const LOCKED = PORT + 1;
+const SMALL = PORT + 2;
 const WEBSITE = "https://popdesk.test";
 const SERVER_KEY = "the owner's key";
-const { secret } = worker;
+const { enter, secret } = worker;
 const connect = (id, { port = PORT, ...options } = {}) => worker.connect(port, id, options);
 
 before(() =>
-  Promise.all([worker.start(PORT), worker.start(LOCKED, `WEBSITE:${WEBSITE}`, `SERVER_KEY:${SERVER_KEY}`)]),
+  Promise.all([
+    worker.start(PORT),
+    worker.start(LOCKED, `WEBSITE:${WEBSITE}`, `SERVER_KEY:${SERVER_KEY}`),
+    worker.start(SMALL, "RELAY_MESSAGES_PER_DAY:3"),
+  ]),
 );
 
 /** Attempts an upgrade by hand, which exposes the HTTP status and the raw socket. */
@@ -107,7 +112,7 @@ test("a device that reconnects replaces its old connection", async () => {
   other.ws.close();
 });
 
-test("offers direct connections when no TURN key is set", async () => {
+test("offers only direct connections to apps that don't know rooms", async () => {
   const a = await connect("100000007");
   a.send({ t: "ice" });
   assert.deepEqual(await a.next(), {
@@ -116,6 +121,90 @@ test("offers direct connections when no TURN key is set", async () => {
     relay: false,
   });
   a.ws.close();
+});
+
+const roomFor = async (device) => {
+  device.send({ t: "ice", room: true });
+  return (await device.next()).room;
+};
+const closing = (ws) => new Promise((resolve) => ws.addEventListener("close", ({ code }) => resolve(code)));
+const bytes = (...numbers) => new Uint8Array(numbers);
+
+test("relays packets between two PCs, without a TURN key", async () => {
+  const device = await connect("100000071");
+  device.send({ t: "ice", room: true });
+  const answer = await device.next();
+  assert.equal(answer.relay, true);
+  assert.match(answer.room, /^[0-9a-f]{32}$/);
+  assert.notEqual(await roomFor(device), answer.room, "every call gets its own");
+
+  const viewer = await enter(PORT, answer.room, "viewer");
+  viewer.ws.send(bytes(0)); // Nobody is there yet, so it's gone.
+  const host = await enter(PORT, answer.room, "host");
+  for (let i = 1; i <= 50; i++) viewer.ws.send(bytes(i, 255));
+  for (let i = 1; i <= 50; i++) assert.deepEqual(new Uint8Array(await host.nextRaw()), bytes(i, 255));
+  host.ws.send(new Uint8Array(64 * 1024).fill(7));
+  assert.equal((await viewer.nextRaw()).byteLength, 64 * 1024);
+
+  // A PC that lost its connection comes back, and takes the place of the old one.
+  const old = closing(host.ws);
+  const again = await enter(PORT, answer.room, "host");
+  assert.equal(await old, 4000);
+  viewer.ws.send(bytes(9));
+  assert.deepEqual(new Uint8Array(await again.nextRaw()), bytes(9));
+  for (const { ws } of [viewer, again, device]) ws.close();
+});
+
+test("only lets PCs into rooms that were opened for them", async () => {
+  await assert.rejects(enter(PORT, "0".repeat(32), "viewer"));
+  await assert.rejects(enter(PORT, "x", "viewer"));
+  const device = await connect("100000072");
+  const room = await roomFor(device);
+  await assert.rejects(enter(PORT, room, "someone"));
+  device.ws.close();
+
+  const stranger = await connect("100000073", { port: LOCKED, visit: true });
+  assert.equal(await roomFor(stranger), undefined, "a locked server's relay is for its own PCs");
+  stranger.ws.close();
+  const own = await connect("100000074", { port: LOCKED, serverKey: SERVER_KEY });
+  assert.ok(await roomFor(own));
+  own.ws.close();
+});
+
+test("stops PCs that flood the relay", async () => {
+  const device = await connect("100000075");
+  const room = await roomFor(device);
+  for (const flood of [
+    (ws) => ws.send("text"),
+    (ws) => ws.send(new Uint8Array(64 * 1024 + 1)),
+    (ws) => {
+      for (let i = 0; i < 1000; i++) ws.send(bytes(1));
+    },
+  ]) {
+    const { ws } = await enter(PORT, room, "viewer");
+    const closed = closing(ws);
+    flood(ws);
+    assert.equal(await closed, 1008);
+  }
+  device.ws.close();
+});
+
+test("the relay stops for the day before the free plan runs out", async () => {
+  const device = await connect("100000076", { port: SMALL });
+  const room = await roomFor(device);
+  const [viewer, host] = [await enter(SMALL, room, "viewer"), await enter(SMALL, room, "host")];
+  for (let i = 0; i < 3; i++) viewer.ws.send(bytes(i));
+  for (let i = 0; i < 3; i++) await host.nextRaw();
+  const told = closing(host.ws);
+  viewer.ws.close();
+  assert.equal(await told, 4001, "the app shows why");
+  device.send({ t: "ice", room: true });
+  assert.deepEqual(await device.next(), { t: "ice", servers: [{ urls: ["stun:stun.cloudflare.com:3478"] }], relay: false });
+  device.send({ t: "send", to: "199999999", data: 1 });
+  assert.equal((await device.next()).t, "offline", "calls still work");
+  device.ws.close();
+  const page = await fetch(`http://127.0.0.1:${SMALL}/admin/server`, { headers: { Cookie: await worker.signIn(SMALL) } });
+  assert.match(await page.text(), /Used up for today/);
 });
 
 test("rejects bad messages, answers keepalives, and limits floods", async () => {

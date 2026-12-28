@@ -3,6 +3,7 @@ import { DEVICE_ID, type Env } from "./index.ts";
 import { html, type Markup } from "./html.ts";
 import { MAX_PASSWORD, MIN_PASSWORD } from "./owner.ts";
 import { CALL_IS_ON_FOR, type CallRow, DAY, DEVICES_PER_PAGE, type DeviceRow, Records } from "./records.ts";
+import { messagesPerDay } from "./room.ts";
 import { isSame, isSignedIn, MIN_KEY_LENGTH, signIn, signOut } from "./session.ts";
 import { logIntoRelay, newServerKey, settingsOf } from "./settings.ts";
 import { FONTS, STYLES } from "./styles.ts";
@@ -255,11 +256,12 @@ async function overview(records: Records, env: Env, request: Request, url: URL, 
   const offset = offsetOf(request.cf?.timezone, now);
   const today = Math.floor((now + offset) / DAY);
   const at = Math.max(1, Math.min(10_000, Number.parseInt(url.searchParams.get("page") ?? "1", 10) || 1));
-  const [{ rows, total, online }, calls, days, { serverKey, relay }] = await Promise.all([
+  const [{ rows, total, online }, calls, days, { serverKey, relay }, relayed] = await Promise.all([
     records.devices(at),
     records.latestCalls(CALLS_SHOWN),
     records.days((today - DAYS_SHOWN + 1) * DAY - offset, offset),
     settingsOf(env),
+    records.relayedToday(),
   ]);
   const devices = await Promise.all(rows.map((row) => check(row, env, records)));
   // The database can miss that a PC went away, so what was just checked wins.
@@ -304,7 +306,7 @@ ${calls.length ? callTable(calls, now, name) : html`<p class="empty"><strong>No 
 <div><dt>Type this in the app</dt><dd>${accountOf(url) || url.host}</dd></div>
 <div><dt>Password</dt><dd><details><summary>Change</summary><form class="fields" method="post" action="/admin/password">${userName}${newPasswordFields}<button class="button button-quiet">Save the new password</button></form></details></dd></div>
 <div><dt>Lock</dt><dd>${lock(serverKey, env.SERVER_KEY !== undefined)}</dd></div>
-<div><dt>Relay</dt><dd>${relayRow(relay !== undefined, env.TURN_KEY_ID !== undefined, serverKey !== undefined)}</dd></div>
+<div><dt>Relay</dt><dd>${relayRow(relay !== undefined, env.TURN_KEY_ID !== undefined, relayed / messagesPerDay(env))}</dd></div>
 </dl>
 <p class="note">This page knows each PC's ID, its app version, when it was online, and when and how long it was in calls. It never sees names of people, codes, screens or files. Calls are deleted after 90 days.</p>
 </section>`,
@@ -331,19 +333,24 @@ function lock(serverKey: string | undefined, isFromCloudflare: boolean): Markup 
 <p class="note">Type it in the app under Settings, on your own PC too. Everyone else can only visit, to call a PC that lives here.</p>`;
 }
 
-function relayRow(isOn: boolean, isFromCloudflare: boolean, isLocked: boolean): Markup {
-  if (isOn) {
+/** `used` is the part of today's built-in relay that's gone, from 0 to 1. */
+function relayRow(hasTurn: boolean, isFromCloudflare: boolean, used: number): Markup {
+  if (hasTurn) {
     return isFromCloudflare
-      ? html`On. The key is a secret of your Worker at Cloudflare.`
-      : html`<div class="choice"><p>On. It's used when two PCs can't connect directly.</p>${press("no-relay", "Remove")}</div>`;
+      ? html`On, with your TURN key. It's a secret of your Worker at Cloudflare.`
+      : html`<div class="choice"><p>On, with your TURN key. It's used when two PCs can't connect directly.</p>${press("no-relay", "Remove the key")}</div>`;
   }
-  return html`<p>Off. Some networks can't connect without it.</p>
-<details><summary>Add a relay</summary>
+  const state =
+    used >= 1
+      ? html`Used up for today. It starts again at midnight UTC.`
+      : html`On. It's used when two PCs can't connect directly. ${Math.floor(used * 100)}% of today's free amount is used.`;
+  return html`<p>${state}</p>
+<details><summary>Need more?</summary>
 <form class="fields" method="post" action="/admin/relay">
-<p class="note">Open <a href="https://dash.cloudflare.com/?to=/:account/realtime/turn" target="_blank" rel="noreferrer">TURN at Cloudflare</a>, make a key there and copy both of its values. The first 1,000 GB are free, then it's $0.05 per GB.${isLocked ? null : " Lock your server first, or strangers can use your relay."}</p>
+<p class="note">You only need this if the free amount isn't enough. Open <a href="https://dash.cloudflare.com/?to=/:account/realtime/turn" target="_blank" rel="noreferrer">TURN at Cloudflare</a>, make a key there and copy both of its values. The first 1,000 GB are free, then it's $0.05 per GB.</p>
 <label>ID<input name="relay-id" autocomplete="off" required></label>
 <label>Secret (API token)<input type="password" name="relay-token" autocomplete="off" required></label>
-<button class="button button-quiet">Add</button>
+<button class="button button-quiet">Use this key</button>
 </form></details>`;
 }
 

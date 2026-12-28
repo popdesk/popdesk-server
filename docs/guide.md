@@ -24,18 +24,35 @@ Everyone else can only visit, to call a PC that lives on your server. Visitors g
 no relay from you and can't reach each other. A new or removed lock can take 20
 seconds to work everywhere, and PCs that are connected stay until they reconnect.
 
-## Add a relay (recommended)
+## The relay
 
-Without a relay, two PCs can only connect if their networks allow a direct
-connection. On your server's page, open **Add a relay** under **This server**. It
-leads you to Cloudflare, where you make a TURN key, and you paste its two values.
+Some networks don't allow a direct connection between two PCs. Then your server
+passes the encrypted picture on by itself. You don't have to set up anything, but
+both PCs need app version 0.1.5 or newer.
 
-**What it can cost:** the relay includes 1,000 GB for free, then costs $0.05 per
-GB ([details](https://developers.cloudflare.com/realtime/turn/faq/)). On a server
-without a lock, anyone who knows its address can use the relay. Each device ID
-gets at most 20 relay logins an hour, but nothing limits how many IDs someone
-makes. So lock your server, watch your usage, and delete the TURN key to stop the
-relay.
+**It's free, with a daily limit.** On Cloudflare's free plan, everything on your
+server shares 100,000 requests a day. The relay uses up to three quarters of that
+and then stops until midnight UTC, so the rest keeps working. That's about 2 hours
+a day while the mouse or the picture moves all the time, and longer when it
+doesn't. Direct connections don't count. `/admin/server` shows how much of today's
+amount is used.
+
+**If you need more,** there are two ways:
+
+- **A TURN key.** On your server's page, open **Need more?** under **This server**.
+  It leads you to Cloudflare, where you make a TURN key, and you paste its two
+  values. It includes 1,000 GB for free, then costs $0.05 per GB
+  ([details](https://developers.cloudflare.com/realtime/turn/faq/)). Your server
+  then uses that instead of its own relay, and it's also a bit faster.
+- **A paid Workers plan.** Set the variable `RELAY_MESSAGES_PER_DAY` to more than
+  1500000. Cloudflare bills 20 messages as one request
+  ([prices](https://developers.cloudflare.com/durable-objects/platform/pricing/)).
+
+On a server without a lock, anyone who knows its address can use the relay. Each
+device ID can ask for it at most 20 times an hour, but nothing limits how many IDs
+someone makes. So lock your server. Without a TURN key, the worst that can happen is
+that the relay stops for the day. With one, watch your usage, and delete the TURN
+key to stop it.
 
 ## Your server's page
 
