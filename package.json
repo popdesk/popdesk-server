@@ -1,0 +1,25 @@
+{
+  "name": "popdesk-server",
+  "description": "Helps two PCs running popdesk find each other. Runs on Cloudflare Workers.",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "repository": "github:popdesk/popdesk-server",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "test": "node --test",
+    "typecheck": "wrangler types && tsc --noEmit",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "wrangler": "4.177.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "DB": {
+        "description": "Keeps your server's name, its PCs, and how long their calls were."
+      }
+    }
+  }
+}

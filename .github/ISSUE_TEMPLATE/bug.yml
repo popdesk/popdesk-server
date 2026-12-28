@@ -1,0 +1,29 @@
+name: Something doesn't work
+description: Tell us about a problem with the server
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please don't post a real ID, code, password or key. For security problems, use the Security tab.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too?
+      placeholder: |
+        1. Open the page /admin
+        2. Press …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of the app
+      description: It's at the bottom right of popdesk's window.
+      placeholder: Version 0.1.4b, build 105

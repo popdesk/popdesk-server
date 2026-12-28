@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "popdesk-signal",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // The fonts of the owner's page. Everything else is answered by the code.
+  "assets": { "directory": "public" },
+  "durable_objects": {
+    "bindings": [
+      { "name": "DEVICES", "class_name": "Device" },
+      { "name": "NAMES", "class_name": "Name" },
+      { "name": "OWNER", "class_name": "Owner" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Device"] },
+    { "tag": "v2", "new_sqlite_classes": ["Name"] },
+    { "tag": "v3", "new_sqlite_classes": ["Owner"] }
+  ],
+  // `npm run deploy` creates this database if it isn't there yet.
+  "d1_databases": [{ "binding": "DB", "database_name": "popdesk" }],
+  // Once a day, calls older than 90 days are deleted.
+  "triggers": { "crons": ["17 3 * * *"] },
+  "observability": { "enabled": true }
+}
