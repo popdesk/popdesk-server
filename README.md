@@ -4,7 +4,7 @@
 
 # popdesk server
 
-**Your own server for popdesk, the free remote desktop app for Windows, Mac and Linux.**<br>
+**Your own server for [popdesk](https://popdesk.hamimifty.workers.dev), the free remote desktop app for Windows, Mac and Linux.**<br>
 It helps two PCs find each other. It never sees their screens.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/popdesk/popdesk-server)
